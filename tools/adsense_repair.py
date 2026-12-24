@@ -17,6 +17,20 @@ def modify(p, archive=False):
     old=read(p)
     before_scripts=digest_scripts(old)
     match=re.search(r"</head\s*>",old,flags=re.I)
+    if not match and archive:
+        # Old snapshots may use the valid HTML optional-head syntax.
+        marker=r'<meta\b(?=[^>]*\bname\s*=\s*["\']robots["\'])[^>]*>'
+        target='<meta name="robots" content="noindex,follow">'
+        if re.search(marker,old,flags=re.I):
+            out=re.sub(marker,target,old,flags=re.I)
+        else:
+            opening=re.search(r"<html\b[^>]*>",old,flags=re.I)
+            assert opening, f"HTML opening unavailable: {p}"
+            out=old[:opening.end()]+target+old[opening.end():]
+        assert digest_scripts(out)==before_scripts, "existing scripts changed"
+        write(p,out,old)
+        print(f"PATCH {p}: archived optional-head HTML, scripts preserved ({len(before_scripts)})")
+        return
     assert match, f"head unavailable: {p}"
     idx=match.start()
     head=old[:idx]
